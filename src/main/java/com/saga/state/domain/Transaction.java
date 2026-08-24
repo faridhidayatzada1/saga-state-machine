@@ -1,6 +1,6 @@
 package com.saga.state.domain;
 
-import com.saga.state.service.AccountStatus;
+import com.saga.state.service.TransferStatus;
 import jakarta.persistence.*;
 import lombok.Data;
 
@@ -16,5 +16,5 @@ public class Transaction {
     private String type;
 
     @Enumerated(EnumType.STRING)
-    private AccountStatus accountStatus;
+    private TransferStatus transferStatus;
 }
