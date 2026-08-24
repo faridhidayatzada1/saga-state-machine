@@ -5,7 +5,5 @@ public interface Transition<T> {
 
     String getName();
 
-    AccountStatus getTargetStatus();
-
-    void applyProcessing(TransactionDto transactionDto);
+    TransferStatus applyProcessing(TransferDto transferDto);
 }

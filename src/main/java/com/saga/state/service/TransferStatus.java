@@ -8,7 +8,7 @@ import com.saga.state.service.transaction.Submit;
 import java.util.Arrays;
 import java.util.List;
 
-public enum AccountStatus {
+public enum TransferStatus {
 
     DRAFT(Submit.NAME),
     IN_REVIEW(Approve.NAME, Reject.NAME),
@@ -17,7 +17,7 @@ public enum AccountStatus {
 
     private final List<String> transactions;
 
-    AccountStatus(String...transitions) {
+    TransferStatus(String...transitions) {
         this.transactions = Arrays.asList(transitions);
     }
 
