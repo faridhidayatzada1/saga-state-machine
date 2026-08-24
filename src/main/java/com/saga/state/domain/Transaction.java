@@ -6,7 +6,7 @@ import lombok.Data;
 
 @Data
 @Entity
-public class Account {
+public class Transaction {
 
     @Id
     @GeneratedValue(strategy =  GenerationType.IDENTITY)

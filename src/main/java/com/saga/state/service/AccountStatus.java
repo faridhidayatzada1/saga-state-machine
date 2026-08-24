@@ -1,9 +1,9 @@
-package com.statemachine.sm.service;
+package com.saga.state.service;
 
-import com.statemachine.sm.service.transaction.Approve;
-import com.statemachine.sm.service.transaction.Notify;
-import com.statemachine.sm.service.transaction.Reject;
-import com.statemachine.sm.service.transaction.Submit;
+import com.saga.state.service.transaction.Approve;
+import com.saga.state.service.transaction.Notify;
+import com.saga.state.service.transaction.Reject;
+import com.saga.state.service.transaction.Submit;
 
 import java.util.Arrays;
 import java.util.List;

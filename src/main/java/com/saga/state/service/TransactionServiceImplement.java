@@ -1,12 +1,11 @@
-package com.statemachine.sm.service;
+package com.saga.state.service;
 
-import com.statemachine.sm.config.ModelMapperConfig;
-import com.statemachine.sm.domain.Account;
-import com.statemachine.sm.errors.ApplicationException;
-import com.statemachine.sm.errors.Errors;
-import com.statemachine.sm.listeners.AccountTransitionEvent;
-import com.statemachine.sm.repository.AccountRepository;
-import com.statemachine.sm.service.transaction.AccountDto;
+import com.saga.state.config.ModelMapperConfig;
+import com.saga.state.domain.Transaction;
+import com.saga.state.errors.ApplicationException;
+import com.saga.state.errors.Errors;
+import com.saga.state.event.TransactionTransitionEvent;
+import com.saga.state.repository.TransactionRepository;
 import jakarta.annotation.PostConstruct;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -22,15 +21,15 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class TransactionServiceImplement implements TransactionService<AccountDto> {
+public class TransactionServiceImplement implements TransactionService<TransactionDto> {
 
-    private final AccountRepository accountRepository;
+    private final TransactionRepository transactionRepository;
     private final ModelMapperConfig modelMapper;
-    private final List<Transition<AccountDto>> transitions; // ← Spring inject edir
+    private final List<Transition<TransactionDto>> transitions; // ← Spring inject edir
     private final ApplicationEventPublisher eventPublisher;
 
     // transactionMap artıq field deyil
-    private Map<String, Transition<AccountDto>> transactionMap;
+    private Map<String, Transition<TransactionDto>> transactionMap;
     @PostConstruct
     public void init() {
         this.transactionMap = transitions.stream()
@@ -39,14 +38,14 @@ public class TransactionServiceImplement implements TransactionService<AccountDt
 
     @Override
     @Transactional
-    public AccountDto transaction(Long id, String transStr) {
+    public TransactionDto transaction(Long id, String transStr) {
        validateTransaction(transStr);
-       Account account = retrieveAccount(id);
-       final Transition<AccountDto> transaction = getTransaction(id, transStr);
-       transaction.applyProcessing(modelMapper.modelMapper().map(account, AccountDto.class));
-       final Account updatedAccount = updateStatus(account, transaction, transaction.getTargetStatus());
+       Transaction account = retrieveAccount(id);
+       final Transition<TransactionDto> transaction = getTransaction(id, transStr);
+       transaction.applyProcessing(modelMapper.modelMapper().map(account, TransactionDto.class));
+       final Transaction updatedTransaction = updateStatus(account, transaction, transaction.getTargetStatus());
 
-       return modelMapper.modelMapper().map(updatedAccount, AccountDto.class);
+       return modelMapper.modelMapper().map(updatedTransaction, TransactionDto.class);
     }
 
 
@@ -65,7 +64,7 @@ public class TransactionServiceImplement implements TransactionService<AccountDt
         return retrieveAccount(id).getAccountStatus().getTransactions();
     }
 
-    private Transition<AccountDto> getTransaction(Long accountId, String transaction){
+    private Transition<TransactionDto> getTransaction(Long accountId, String transaction){
         final Optional<String> optionalTransaction = getAllowedTransitions(accountId)
                 .stream()
                 .filter(t -> t.equalsIgnoreCase(transaction))
@@ -75,20 +74,20 @@ public class TransactionServiceImplement implements TransactionService<AccountDt
         }
         return transactionMap.get(optionalTransaction.get());
     }
-    private Account retrieveAccount(Long id){
-        return accountRepository
+    private Transaction retrieveAccount(Long id){
+        return transactionRepository
                 .findById(id)
                 .orElseThrow(() -> new ApplicationException(Errors.ACCOUNT_NOT_FOUND,
                         Map.of("id", id)));
     }
-    private Account updateStatus(Account account, Transition<AccountDto> transaction, AccountStatus targetStatus) {
+    private Transaction updateStatus(Transaction account, Transition<TransactionDto> transaction, AccountStatus targetStatus) {
         log.trace("Updating account status for account {} to transaction {}: {}", account.getId(), transaction, targetStatus);
         AccountStatus accountStatus  = account.getAccountStatus();
         account.setAccountStatus(targetStatus);
-        final Account updateAccount = accountRepository.save(account);
-        final AccountDto accountDto = modelMapper.modelMapper().map(account, AccountDto.class);
-        eventPublisher.publishEvent(new AccountTransitionEvent(this, accountDto, accountStatus, transaction.getName()));
-        return updateAccount;
+        final Transaction updateTransaction = transactionRepository.save(account);
+        final TransactionDto transactionDto = modelMapper.modelMapper().map(account, TransactionDto.class);
+        eventPublisher.publishEvent(new TransactionTransitionEvent(this, transactionDto, accountStatus, transaction.getName()));
+        return updateTransaction;
     }
 
 }

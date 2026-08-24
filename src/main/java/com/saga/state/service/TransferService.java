@@ -1,4 +1,8 @@
 package com.saga.state.service;
 
-public class TransferService {
+import com.saga.state.rest.dto.TransferRequestDto;
+
+public interface TransferService {
+
+    void transfer(String idempotency, TransferRequestDto dto);
 }

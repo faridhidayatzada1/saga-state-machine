@@ -7,7 +7,7 @@ import org.springframework.stereotype.Component;
 
 @Slf4j
 @Component
-public class AccountTransitionHandler implements ApplicationListener<TransactionTransitionEvent> {
+public class TransactionTransitionEventHandler implements ApplicationListener<TransactionTransitionEvent> {
 
 
     @Override

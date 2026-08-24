@@ -1,4 +1,4 @@
-package com.statemachine.sm.service.transaction;
+package com.saga.state.service.transaction;
 
 public class Closed {
 }

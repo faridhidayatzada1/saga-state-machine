@@ -1,6 +1,5 @@
-package com.statemachine.sm.service;
+package com.saga.state.service;
 
-import com.statemachine.sm.service.transaction.AccountDto;
 
 public interface Transition<T> {
 
@@ -8,5 +7,5 @@ public interface Transition<T> {
 
     AccountStatus getTargetStatus();
 
-    void applyProcessing(AccountDto accountDto);
+    void applyProcessing(TransactionDto transactionDto);
 }

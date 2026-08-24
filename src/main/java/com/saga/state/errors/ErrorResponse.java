@@ -1,4 +1,4 @@
-package com.statemachine.sm.errors;
+package com.saga.state.errors;
 
 import org.springframework.http.HttpStatus;
 

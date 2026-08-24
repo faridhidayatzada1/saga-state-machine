@@ -1,22 +1,22 @@
 package com.saga.state.event;
 
 import com.saga.state.service.AccountStatus;
-import com.saga.state.service.transaction.AccountDto;
+import com.saga.state.service.TransactionDto;
 import lombok.Getter;
 import org.springframework.context.ApplicationEvent;
 
 @Getter
-public class AccountTransitionEvent extends ApplicationEvent {
+public class TransactionTransitionEvent extends ApplicationEvent {
 
     private final Object source;
-    private final AccountDto accountDto;
+    private final TransactionDto transactionDto;
     private final AccountStatus accountStatus;
     private final String transition;
 
-    public AccountTransitionEvent(Object source, AccountDto accountDto, AccountStatus accountStatus, String transition) {
+    public TransactionTransitionEvent(Object source, TransactionDto transactionDto, AccountStatus accountStatus, String transition) {
         super(source);
         this.source = source;
-        this.accountDto = accountDto;
+        this.transactionDto = transactionDto;
         this.accountStatus = accountStatus;
         this.transition = transition;
     }

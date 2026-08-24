@@ -1,13 +1,14 @@
-package com.statemachine.sm.service.transaction;
+package com.saga.state.service.transaction;
 
-import com.statemachine.sm.service.AccountStatus;
-import com.statemachine.sm.service.Transition;
+import com.saga.state.service.AccountStatus;
+import com.saga.state.service.TransactionDto;
+import com.saga.state.service.Transition;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 @Slf4j
 @Component
-public class Reject implements Transition<AccountDto> {
+public class Reject implements Transition<TransactionDto> {
 
     public static final String NAME = "reject";
 
@@ -22,7 +23,7 @@ public class Reject implements Transition<AccountDto> {
     }
 
     @Override
-    public void applyProcessing(AccountDto accountDto) {
-        log.info("Account is transitioning to rejected state {}, {}",NAME, accountDto.getId());
+    public void applyProcessing(TransactionDto transactionDto) {
+        log.info("Transaction is transitioning to rejected state {}, {}",NAME, transactionDto.getId());
     }
 }

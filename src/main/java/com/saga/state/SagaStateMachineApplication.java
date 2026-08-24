@@ -1,4 +1,4 @@
-package com.saga.state.sagastatemachine;
+package com.saga.state;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;

@@ -1,15 +1,15 @@
-package com.statemachine.sm.service.transaction;
+package com.saga.state.service.transaction;
 
-import com.statemachine.sm.service.AccountStatus;
-import com.statemachine.sm.service.Transition;
+import com.saga.state.service.AccountStatus;
+import com.saga.state.service.TransactionDto;
+import com.saga.state.service.Transition;
 import io.micrometer.common.util.StringUtils;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.catalina.util.StringUtil;
 import org.springframework.stereotype.Component;
 
 @Slf4j
 @Component
-public class Submit implements Transition<AccountDto> {
+public class Submit implements Transition<TransactionDto> {
 
     public static final String NAME = "submit";
 
@@ -24,9 +24,9 @@ public class Submit implements Transition<AccountDto> {
     }
 
     @Override
-    public void applyProcessing(AccountDto accountDto) {
-        log.info("Account is transitioning to in review state {}, {}",NAME, accountDto.getId());
-        if (StringUtils.isNotBlank(accountDto.getIban()) && accountDto.getIban().length() < 6) {
+    public void applyProcessing(TransactionDto transactionDto) {
+        log.info("Transaction is transitioning to in review state {}, {}",NAME, transactionDto.getId());
+        if (StringUtils.isNotBlank(transactionDto.getIban()) && transactionDto.getIban().length() < 6) {
             throw new IllegalArgumentException("IBAN is too short");
         }
     }

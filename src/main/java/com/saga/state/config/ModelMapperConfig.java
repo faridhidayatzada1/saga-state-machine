@@ -1,4 +1,4 @@
-package com.statemachine.sm.config;
+package com.saga.state.config;
 
 import org.modelmapper.ModelMapper;
 import org.springframework.context.annotation.Bean;

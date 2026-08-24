@@ -1,4 +1,4 @@
-package com.statemachine.sm.errors;
+package com.saga.state.errors;
 
 import java.util.Map;
 

@@ -1,6 +1,5 @@
-package com.saga.state.service.transaction;
+package com.saga.state.service;
 
-import com.saga.state.service.AccountStatus;
 import lombok.Data;
 
 @Data
