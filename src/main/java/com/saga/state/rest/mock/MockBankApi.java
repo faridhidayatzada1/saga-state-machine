@@ -33,15 +33,19 @@ public class MockBankApi {
         } else {
             transactions.add(dto.getIdempotencyId());
         }
+
+        System.out.println("accounts1 "+accounts);
+        System.out.println("accounts2 "+dto.getIban());
         if (accounts.containsKey(dto.getIban())) {
             Double accountBalance = accounts.get(dto.getIban());
                 final BigDecimal bigDecimalBalance = BigDecimal.valueOf(accountBalance);
-                final BigDecimal bigDecimalAmount = BigDecimal.valueOf(dto.getAmount()); //BigDecimal.valueOf((-1)*dto.getAmount());
+                final BigDecimal bigDecimalAmount = BigDecimal.valueOf((-1)*dto.getAmount()); //BigDecimal.valueOf((-1)*dto.getAmount());
                 final BigDecimal subtract = bigDecimalBalance.subtract(bigDecimalAmount);
             log.info("Current amount for account {}: {}", dto.getIban(), accountBalance);
             log.info("Transaction amount: {}", dto.getAmount());
             if (dto.getAmount() < 0.0){
-                if (bigDecimalBalance.compareTo(BigDecimal.valueOf(dto.getAmount())) < 0) {
+                log.info("Transaction amount is negative for account {}: ", bigDecimalAmount);
+                if (subtract.compareTo(BigDecimal.valueOf(0)) < 0) {
                     log.info("Insufficient balance for account {}: current balance {}, transaction amount {}", dto.getIban(), accountBalance, dto.getAmount());
                     throw new RuntimeException("Insufficient balance");
                 }

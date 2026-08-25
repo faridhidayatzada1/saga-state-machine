@@ -21,15 +21,15 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class TransactionServiceImplement implements TransactionService<TransactionDto> {
+public class TransactionServiceImplement implements TransactionService<TransferDto> {
 
     private final TransactionRepository transactionRepository;
     private final ModelMapperConfig modelMapper;
-    private final List<Transition<TransactionDto>> transitions; // ← Spring inject edir
+    private final List<Transition<TransferDto>> transitions; // ← Spring inject edir
     private final ApplicationEventPublisher eventPublisher;
 
     // transactionMap artıq field deyil
-    private Map<String, Transition<TransactionDto>> transactionMap;
+    private Map<String, Transition<TransferDto>> transactionMap;
     @PostConstruct
     public void init() {
         this.transactionMap = transitions.stream()
@@ -38,14 +38,14 @@ public class TransactionServiceImplement implements TransactionService<Transacti
 
     @Override
     @Transactional
-    public TransactionDto transaction(Long id, String transStr) {
+    public TransferDto transaction(Long id, String transStr) {
        validateTransaction(transStr);
        Transaction account = retrieveAccount(id);
-       final Transition<TransactionDto> transaction = getTransaction(id, transStr);
-       transaction.applyProcessing(modelMapper.modelMapper().map(account, TransactionDto.class));
-       final Transaction updatedTransaction = updateStatus(account, transaction, transaction.getTargetStatus());
+       final Transition<TransferDto> transaction = getTransaction(id, transStr);
+       TransferStatus transferStatus = transaction.applyProcessing(modelMapper.modelMapper().map(account, TransferDto.class));
+       final Transaction updatedTransaction = updateStatus(account, transaction, transferStatus);
 
-       return modelMapper.modelMapper().map(updatedTransaction, TransactionDto.class);
+       return modelMapper.modelMapper().map(updatedTransaction, TransferDto.class);
     }
 
 
@@ -61,10 +61,10 @@ public class TransactionServiceImplement implements TransactionService<Transacti
 
     @Override
     public List<String> getAllowedTransitions(Long id) {
-        return retrieveAccount(id).getAccountStatus().getTransactions();
+        return retrieveAccount(id).getTransferStatus().getTransactions();
     }
 
-    private Transition<TransactionDto> getTransaction(Long accountId, String transaction){
+    private Transition<TransferDto> getTransaction(Long accountId, String transaction){
         final Optional<String> optionalTransaction = getAllowedTransitions(accountId)
                 .stream()
                 .filter(t -> t.equalsIgnoreCase(transaction))
@@ -80,13 +80,13 @@ public class TransactionServiceImplement implements TransactionService<Transacti
                 .orElseThrow(() -> new ApplicationException(Errors.ACCOUNT_NOT_FOUND,
                         Map.of("id", id)));
     }
-    private Transaction updateStatus(Transaction account, Transition<TransactionDto> transaction, AccountStatus targetStatus) {
+    private Transaction updateStatus(Transaction account, Transition<TransferDto> transaction, TransferStatus targetStatus) {
         log.trace("Updating account status for account {} to transaction {}: {}", account.getId(), transaction, targetStatus);
-        AccountStatus accountStatus  = account.getAccountStatus();
-        account.setAccountStatus(targetStatus);
+        TransferStatus transferStatus = account.getTransferStatus();
+        account.setTransferStatus(targetStatus);
         final Transaction updateTransaction = transactionRepository.save(account);
-        final TransactionDto transactionDto = modelMapper.modelMapper().map(account, TransactionDto.class);
-        eventPublisher.publishEvent(new TransactionTransitionEvent(this, transactionDto, accountStatus, transaction.getName()));
+        final TransferDto transferDto = modelMapper.modelMapper().map(account, TransferDto.class);
+        eventPublisher.publishEvent(new TransactionTransitionEvent(this, transferDto, transferStatus, transaction.getName()));
         return updateTransaction;
     }
 
