@@ -42,8 +42,8 @@ public class TransactionServiceImplement implements TransactionService<TransferD
        validateTransaction(transStr);
        Transaction account = retrieveAccount(id);
        final Transition<TransferDto> transaction = getTransaction(id, transStr);
-       transaction.applyProcessing(modelMapper.modelMapper().map(account, TransferDto.class));
-       final Transaction updatedTransaction = updateStatus(account, transaction, transaction.getTargetStatus());
+       TransferStatus transferStatus = transaction.applyProcessing(modelMapper.modelMapper().map(account, TransferDto.class));
+       final Transaction updatedTransaction = updateStatus(account, transaction, transferStatus);
 
        return modelMapper.modelMapper().map(updatedTransaction, TransferDto.class);
     }

@@ -6,9 +6,9 @@ import lombok.Data;
 public class TransferDto {
 
     private Long id;
-    private String name;
-    private String iban;
-    private String type;
-    private String tin;
+    private String sourceIban;
+    private String targetIban;
+    private Double amount;
+    private String idempotencyKey;
     private TransferStatus status;
 }

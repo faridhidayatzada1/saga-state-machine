@@ -1,19 +1,18 @@
 package com.saga.state.service;
 
-import com.saga.state.service.transaction.Approve;
-import com.saga.state.service.transaction.Notify;
-import com.saga.state.service.transaction.Reject;
-import com.saga.state.service.transaction.Submit;
+import com.saga.state.service.transaction.*;
 
 import java.util.Arrays;
 import java.util.List;
 
 public enum TransferStatus {
 
-    DRAFT(Submit.NAME),
-    IN_REVIEW(Approve.NAME, Reject.NAME),
-    APPROVED(Approve.NAME, Notify.NAME),
-    NOTIFIED();
+    IN_PROGRESS(DecreaseAccountSourceBalance.NAME),
+    SOURCE_BALANCE_INCREASED(IncreaseTargetAccountBalance.NAME,
+            IncreaseSourceAccountBalance.NAME), //SUCCESS
+    TARGET_BALANCE_DECREASED(IncreaseTargetAccountBalance.NAME);
+//    SUCCESS(),
+//    FAILED();
 
     private final List<String> transactions;
 
