@@ -8,9 +8,10 @@ import java.util.List;
 public enum TransferStatus {
 
     IN_PROGRESS(DecreaseAccountSourceBalance.NAME),
-    SOURCE_BALANCE_INCREASED(IncreaseTargetAccountBalance.NAME,
-            IncreaseSourceAccountBalance.NAME), //SUCCESS
-    TARGET_BALANCE_DECREASED(IncreaseTargetAccountBalance.NAME);
+    SOURCE_BALANCE_DECREASED(IncreaseTargetAccountBalance.NAME),
+    TARGET_BALANCE_INCREASED(IncreaseSourceAccountBalance.NAME),
+    SOURCE_BALANCE_INCREASED(IncreaseSourceAccountBalance.NAME,
+            IncreaseSourceAccountBalance.NAME);
 //    SUCCESS(),
 //    FAILED();
 

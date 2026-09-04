@@ -1,11 +1,11 @@
 package com.saga.state.service;
 
 import com.saga.state.config.ModelMapperConfig;
-import com.saga.state.domain.Transaction;
+import com.saga.state.domain.Transfer;
 import com.saga.state.errors.ApplicationException;
 import com.saga.state.errors.Errors;
 import com.saga.state.event.TransactionTransitionEvent;
-import com.saga.state.repository.TransactionRepository;
+import com.saga.state.repository.TransferRepository;
 import jakarta.annotation.PostConstruct;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -21,9 +21,9 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class TransactionServiceImplement implements TransactionService<TransferDto> {
+public class TransitionServiceImpl implements TransactionService<String> {
 
-    private final TransactionRepository transactionRepository;
+    private final TransferRepository transferRepository;
     private final ModelMapperConfig modelMapper;
     private final List<Transition<TransferDto>> transitions; // ← Spring inject edir
     private final ApplicationEventPublisher eventPublisher;
@@ -38,21 +38,27 @@ public class TransactionServiceImplement implements TransactionService<TransferD
 
     @Override
     @Transactional
-    public TransferDto transaction(Long id, String transStr) {
+    public Optional<String> transaction(Long id, String transStr) {
+       if (transStr == null){
+           log.error("Transition is null for transaction id {}. Calling transition ", id);
+           return Optional.empty();
+       }
+        System.out.println("transStr "+transStr);
        validateTransaction(transStr);
-       Transaction account = retrieveAccount(id);
-       final Transition<TransferDto> transaction = getTransaction(id, transStr);
-       TransferStatus transferStatus = transaction.applyProcessing(modelMapper.modelMapper().map(account, TransferDto.class));
-       final Transaction updatedTransaction = updateStatus(account, transaction, transferStatus);
-
-       return modelMapper.modelMapper().map(updatedTransaction, TransferDto.class);
+       Transition transferTransition = transactionMap.get(transStr.toLowerCase());
+       Transfer transfer = retrieveTransfer(id);
+       final Transition<TransferDto> transition = getTransaction(id, transStr);
+       String nextTransition = transition.applyProcessing(modelMapper.modelMapper().map(transfer, TransferDto.class));
+        System.out.println("nextTransition: "+nextTransition);
+       updateStatus(transfer, transition, transferTransition.getTargetStatus());
+       return Optional.ofNullable(nextTransition);
     }
 
 
 
     public boolean validateTransaction(String transaction){
-
-        final boolean contains =  transactionMap.keySet().contains(transaction);
+        System.out.println("transactionMap "+transactionMap);
+        final boolean contains =  transactionMap.containsKey(transaction);
         if (!contains){
             throw new ApplicationException(Errors.INVALID_ACCOUNT_STATUS, Map.of("transaction", transaction));
         }
@@ -61,7 +67,7 @@ public class TransactionServiceImplement implements TransactionService<TransferD
 
     @Override
     public List<String> getAllowedTransitions(Long id) {
-        return retrieveAccount(id).getTransferStatus().getTransactions();
+        return retrieveTransfer(id).getTransferStatus().getTransactions();
     }
 
     private Transition<TransferDto> getTransaction(Long accountId, String transaction){
@@ -74,20 +80,21 @@ public class TransactionServiceImplement implements TransactionService<TransferD
         }
         return transactionMap.get(optionalTransaction.get());
     }
-    private Transaction retrieveAccount(Long id){
-        return transactionRepository
+    private Transfer retrieveTransfer(Long id){
+        return transferRepository
                 .findById(id)
                 .orElseThrow(() -> new ApplicationException(Errors.ACCOUNT_NOT_FOUND,
                         Map.of("id", id)));
     }
-    private Transaction updateStatus(Transaction account, Transition<TransferDto> transaction, TransferStatus targetStatus) {
-        log.trace("Updating account status for account {} to transaction {}: {}", account.getId(), transaction, targetStatus);
+    private Transfer updateStatus(Transfer account, Transition<TransferDto> transition, TransferStatus targetStatus) {
+        log.trace("Transfer with id {} made transition {} and arrived to status {}",
+                account.getId(), transition, targetStatus);
         TransferStatus transferStatus = account.getTransferStatus();
         account.setTransferStatus(targetStatus);
-        final Transaction updateTransaction = transactionRepository.save(account);
+        final Transfer updateTransfer = transferRepository.save(account);
         final TransferDto transferDto = modelMapper.modelMapper().map(account, TransferDto.class);
-        eventPublisher.publishEvent(new TransactionTransitionEvent(this, transferDto, transferStatus, transaction.getName()));
-        return updateTransaction;
+        eventPublisher.publishEvent(new TransactionTransitionEvent(this, transferDto, transferStatus, transition.getName()));
+        return updateTransfer;
     }
 
 }

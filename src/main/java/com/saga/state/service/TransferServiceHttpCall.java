@@ -1,5 +1,6 @@
 package com.saga.state.service;
 
+import com.saga.state.rest.dto.TransferResponseDto;
 import com.saga.state.rest.mock.BankTransactionDto;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
@@ -18,7 +19,7 @@ public class TransferServiceHttpCall {
     ObjectMapper objectMapper = new ObjectMapper();
 
     @SneakyThrows
-    public HttpResponse<String> executeHttpCall(BankTransactionDto dto){
+    public HttpResponse<TransferResponseDto> executeHttpCall(BankTransactionDto dto){
         String requestJson = objectMapper.writeValueAsString(dto);
         log.info("requestJson: {}",requestJson);
         HttpRequest increaseBalanceRequest = HttpRequest.newBuilder()
@@ -28,7 +29,7 @@ public class TransferServiceHttpCall {
                 .PUT(HttpRequest.BodyPublishers.ofString(requestJson))
                 .build();
         HttpClient httpClient = HttpClient.newBuilder().build();
-        final var response = httpClient.send(increaseBalanceRequest, HttpResponse.BodyHandlers.ofString());
+        final HttpResponse<TransferResponseDto> response = httpClient.send(increaseBalanceRequest, HttpResponse.BodyHandlers.ofString());
         log.info("http response status: {}, body: {}",response.statusCode(), response.body());
         return response;
 
