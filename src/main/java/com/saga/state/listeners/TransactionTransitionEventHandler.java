@@ -12,6 +12,6 @@ public class TransactionTransitionEventHandler implements ApplicationListener<Tr
 
     @Override
     public void onApplicationEvent(TransactionTransitionEvent event) {
-        log.info("Transaction transition event received: {}", event);
+        log.info("Transfer transition event received: {}", event);
     }
 }

@@ -1,11 +1,14 @@
 package com.saga.state.service;
 
 
+import org.springframework.stereotype.Component;
+
+@Component
 public interface Transition<T> {
 
     String getName();
 
-    AccountStatus getTargetStatus();
+    TransferStatus getTargetStatus();
 
-    void applyProcessing(TransactionDto transactionDto);
+    String applyProcessing(TransferDto transferDto);
 }

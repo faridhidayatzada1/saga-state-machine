@@ -4,9 +4,9 @@ package com.saga.state.errors;
 import org.springframework.http.HttpStatus;
 
 public enum Errors implements ErrorResponse {
-    ACCOUNT_NOT_FOUND("Transaction not found", HttpStatus.NOT_FOUND, "Transaction with {id} not found"),
-    INVALID_ACCOUNT_STATUS("Invalid account status", HttpStatus.BAD_REQUEST, "Transaction with {id} has invalid status"),
-    ACCOUNT_CANT_MAKE_TRANSACTION("Transaction cannot make transaction", HttpStatus.BAD_REQUEST, "Transaction with {id} cannot make the specified transaction");
+    ACCOUNT_NOT_FOUND("Transfer not found", HttpStatus.NOT_FOUND, "Transfer with {id} not found"),
+    INVALID_ACCOUNT_STATUS("Invalid account status", HttpStatus.BAD_REQUEST, "Transfer with {id} has invalid status"),
+    ACCOUNT_CANT_MAKE_TRANSACTION("Transfer cannot make transaction", HttpStatus.BAD_REQUEST, "Transfer with {id} cannot make the specified transaction");
 
     String message;
     String key;
