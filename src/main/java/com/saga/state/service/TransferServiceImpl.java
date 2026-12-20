@@ -1,58 +1,104 @@
 package com.saga.state.service;
 
+import com.saga.state.domain.Transfer;
+import com.saga.state.errors.ApplicationException;
+import com.saga.state.errors.Errors;
+import com.saga.state.repository.TransferRepository;
 import com.saga.state.rest.dto.TransferRequestDto;
-import com.saga.state.rest.mock.BankTransactionDto;
-import lombok.SneakyThrows;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.modelmapper.ModelMapper;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
-import tools.jackson.databind.ObjectMapper;
 
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
+import java.util.Map;
 
+/**
+ * The saga orchestrator.
+ * <p>
+ * It owns <i>which</i> step runs next (taken from {@link TransferStatus}); {@link TransitionService}
+ * owns <i>how</i> a step runs and is persisted. It is deliberately not transactional: every step
+ * commits on its own, so a crash between steps leaves a durable, resumable state and a retry with the
+ * same idempotency key simply continues from there.
+ */
 @Slf4j
 @Service
-public class TransferServiceImpl implements TransferService{
+@RequiredArgsConstructor
+public class TransferServiceImpl implements TransferService {
 
-    ObjectMapper objectMapper = new ObjectMapper();
+    private static final int MAX_KEY_LENGTH = 128;
+
+    private final TransferRepository transferRepository;
+    private final TransitionService transitionService;
+    private final ModelMapper modelMapper;
 
     @Override
-    public void transfer(String idempotency, TransferRequestDto dto) {
-        log.info("idempotencyId, dto {} {}",idempotency,dto);
+    public TransferDto transfer(String idempotencyKey, TransferRequestDto request) {
+        validate(idempotencyKey, request);
+        log.info("Transfer requested: key={} {}", idempotencyKey, request);
 
-        //decrease source account balance
-        BankTransactionDto decreaseBalance = new BankTransactionDto();
-        decreaseBalance.setIban(dto.getSourceIban());
-        decreaseBalance.setAmount((-1)*dto.getAmount());
-        decreaseBalance.setIdempotencyId(idempotency+"dec");
-        executeHttpCall(decreaseBalance);
+        TransferDto current = modelMapper.map(findOrCreate(idempotencyKey, request), TransferDto.class);
+        while (!current.getTransferStatus().isTerminal()) {
+            TransitionType next = current.getTransferStatus().getNextTransition().orElseThrow();
+            current = transitionService.apply(current.getId(), next);
+        }
 
-        //increase target balance
-
-        BankTransactionDto increaseBalance = new BankTransactionDto();
-        increaseBalance.setIban(dto.getDestinationIban());
-        increaseBalance.setAmount(dto.getAmount());
-        increaseBalance.setIdempotencyId(idempotency+"inc");
-        executeHttpCall(increaseBalance);
-
-
+        log.info("Transfer {} finished with status {}", current.getId(), current.getTransferStatus());
+        return current;
     }
 
-    @SneakyThrows
-    private void executeHttpCall(BankTransactionDto dto){
-        String requestJson = objectMapper.writeValueAsString(dto);
-        log.info("requestJson: {}",requestJson);
-        HttpRequest increaseBalanceRequest = HttpRequest.newBuilder()
-                .headers("Content-Type", "application/json")
-                .uri(new URI("http://localhost:8080/v1/mock/bank"))
-                .version(HttpClient.newHttpClient().version())
-                .PUT(HttpRequest.BodyPublishers.ofString(requestJson))
-                .build();
-        HttpClient httpClient = HttpClient.newBuilder().build();
-        final var response = httpClient.send(increaseBalanceRequest, HttpResponse.BodyHandlers.ofString());
-        log.info("http response status: {}, body: {}",response.statusCode(), response.body());
+    private Transfer findOrCreate(String key, TransferRequestDto request) {
+        return transferRepository.findByIdempotencyKey(key)
+                .map(existing -> requireSameRequest(existing, request))
+                .orElseGet(() -> create(key, request));
+    }
 
+    private Transfer create(String key, TransferRequestDto request) {
+        try {
+            return transferRepository.saveAndFlush(Transfer.create(
+                    key, request.getSourceIban(), request.getDestinationIban(), request.getAmount()));
+        } catch (DataIntegrityViolationException e) {
+            // Lost a race with a concurrent request carrying the same key: the winner's row is the truth.
+            return transferRepository.findByIdempotencyKey(key)
+                    .map(existing -> requireSameRequest(existing, request))
+                    .orElseThrow(() -> e);
+        }
+    }
+
+    private Transfer requireSameRequest(Transfer existing, TransferRequestDto request) {
+        boolean same = existing.getSourceIban().equals(request.getSourceIban())
+                && existing.getTargetIban().equals(request.getDestinationIban())
+                && existing.getAmount().compareTo(request.getAmount()) == 0;
+        if (!same) {
+            throw new ApplicationException(Errors.IDEMPOTENCY_KEY_CONFLICT,
+                    Map.of("idempotencyKey", existing.getIdempotencyKey()));
+        }
+        return existing;
+    }
+
+    private static void validate(String key, TransferRequestDto request) {
+        if (key == null || key.isBlank() || key.length() > MAX_KEY_LENGTH) {
+            throw invalid("idempotency key must be 1.." + MAX_KEY_LENGTH + " characters");
+        }
+        if (request == null) {
+            throw invalid("request body is required");
+        }
+        if (request.getAmount() == null || request.getAmount().signum() <= 0) {
+            throw invalid("amount must be greater than zero");
+        }
+        if (isBlank(request.getSourceIban()) || isBlank(request.getDestinationIban())) {
+            throw invalid("sourceIban and destinationIban are required");
+        }
+        if (request.getSourceIban().equals(request.getDestinationIban())) {
+            throw invalid("source and destination accounts must differ");
+        }
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
+    }
+
+    private static ApplicationException invalid(String reason) {
+        return new ApplicationException(Errors.INVALID_TRANSFER_REQUEST, Map.of("reason", reason));
     }
 }

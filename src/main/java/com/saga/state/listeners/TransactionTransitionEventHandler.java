@@ -9,9 +9,12 @@ import org.springframework.stereotype.Component;
 @Component
 public class TransactionTransitionEventHandler implements ApplicationListener<TransactionTransitionEvent> {
 
-
     @Override
     public void onApplicationEvent(TransactionTransitionEvent event) {
-        log.info("Transaction transition event received: {}", event);
+        log.info("Transfer {} transition {}: {} -> {}",
+                event.getTransfer().getId(),
+                event.getTransition(),
+                event.getPreviousStatus(),
+                event.getTransfer().getTransferStatus());
     }
 }

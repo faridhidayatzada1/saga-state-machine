@@ -1,5 +1,6 @@
 package com.saga.state.rest.mock;
 
+import com.saga.state.rest.dto.TransferResponseDto;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -8,50 +9,92 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
-import java.util.*;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
+/**
+ * Stand-in for the real bank. {@code amount} is a signed delta (negative = debit, positive = credit).
+ * Business refusals are answered with HTTP 200 and {@code status=FAILED}; only successes are remembered
+ * for idempotent replay.
+ */
 @Slf4j
 @RestController
 @RequestMapping("/v1/mock/bank")
 public class MockBankApi {
 
-    private  Map<String, Double> accounts = new HashMap<>();
-    private Set<String> transactions = new HashSet<>();
+    private final Map<String, BigDecimal> accounts = new ConcurrentHashMap<>();
+    private final Set<TransferResponseDto> transactions = new HashSet<>();
 
     @PostConstruct
     private void init(){
-        accounts.put("1234", 100.0);
-        accounts.put("12345", 200.0);
+        accounts.put("1234", BigDecimal.valueOf(100));
+        accounts.put("1235", BigDecimal.valueOf(200));
     }
 
     @PutMapping
-    public void transfer(@RequestBody BankTransactionDto dto) {
+    public TransferResponseDto transfer(@RequestBody BankTransactionDto dto) {
         log.info("Received transaction in mock bank api {}",dto);
-        final boolean contains = transactions.contains(dto.getIdempotencyId());
-        if (contains) {
-            return;
-        } else {
-            transactions.add(dto.getIdempotencyId());
+        try{
+            return performTransaction(dto);
+        }catch (Exception e){
+            log.error("Error processing transaction: {}", e.getMessage());
+            return buildResponse(dto.getIdempotencyId(), TransferResponseDto.FAILED, e.getMessage());
         }
-        if (accounts.containsKey(dto.getIban())) {
-            Double accountBalance = accounts.get(dto.getIban());
-                final BigDecimal bigDecimalBalance = BigDecimal.valueOf(accountBalance);
-                final BigDecimal bigDecimalAmount = BigDecimal.valueOf(dto.getAmount()); //BigDecimal.valueOf((-1)*dto.getAmount());
-                final BigDecimal subtract = bigDecimalBalance.subtract(bigDecimalAmount);
-            log.info("Current amount for account {}: {}", dto.getIban(), accountBalance);
-            log.info("Transaction amount: {}", dto.getAmount());
-            if (dto.getAmount() < 0.0){
-                if (bigDecimalBalance.compareTo(BigDecimal.valueOf(dto.getAmount())) < 0) {
-                    log.info("Insufficient balance for account {}: current balance {}, transaction amount {}", dto.getIban(), accountBalance, dto.getAmount());
-                    throw new RuntimeException("Insufficient balance");
-                }
-            }
-                accounts.put(dto.getIban(), subtract.doubleValue());
-            }else {
-                throw new RuntimeException("Invalid account number");
-            }
-        log.info("Updated amount for account {}", accounts);
     }
 
+    public synchronized TransferResponseDto performTransaction(BankTransactionDto dto){
+        final Optional<TransferResponseDto> existingTransaction = findTransaction(dto.getIdempotencyId());
+
+        if (existingTransaction.isPresent()) {
+            log.info("Transaction with idempotencyId {} already processed. Skipping.", dto.getIdempotencyId());
+            return existingTransaction.get();
+        }
+
+        checkIfAccountExists(dto.getIban());
+
+        final BigDecimal accountBalance = accounts.get(dto.getIban());
+        final BigDecimal newBalance = accountBalance.add(dto.getAmount());
+
+        checkIfHasSufficientBalance(newBalance, dto, accountBalance);
+
+        accounts.put(dto.getIban(), newBalance);
+
+        log.info("Updated amount for account {}", accounts);
+
+        TransferResponseDto transferResponseDto = buildResponse(dto.getIdempotencyId(), TransferResponseDto.SUCCESS, "Transaction processed successfully");
+        transactions.add(transferResponseDto);
+        return transferResponseDto;
+    }
+
+    private Optional<TransferResponseDto> findTransaction(String idempotencyId){
+        return transactions
+                .stream()
+                .filter(transaction -> transaction.getIdempotencyId().equals(idempotencyId))
+                .findFirst();
+
+    }
+    private void checkIfAccountExists(String iban) {
+        if (!accounts.containsKey(iban)) {
+            throw new RuntimeException("Invalid Account Number: " + iban);
+        }
+    }
+
+    private void checkIfHasSufficientBalance (BigDecimal newBalance, BankTransactionDto dto, BigDecimal accountBalance) {
+        if (newBalance.signum() < 0) {
+            log.info("Insufficient balance for account {}: current balance {}, transaction amount {}", dto.getIban(), accountBalance, dto.getAmount());
+            throw new RuntimeException("Insufficient balance");
+        }
+    }
+
+    private TransferResponseDto buildResponse(String idempotencyId, String status, String description){
+        return TransferResponseDto.builder()
+                .idempotencyId(idempotencyId)
+                .status(status)
+                .description(description)
+                .build();
+    }
 
 }
