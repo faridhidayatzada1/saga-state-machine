@@ -9,22 +9,29 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
-import java.util.*;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
-import static java.util.stream.StreamSupport.stream;
-
+/**
+ * Stand-in for the real bank. {@code amount} is a signed delta (negative = debit, positive = credit).
+ * Business refusals are answered with HTTP 200 and {@code status=FAILED}; only successes are remembered
+ * for idempotent replay.
+ */
 @Slf4j
 @RestController
 @RequestMapping("/v1/mock/bank")
 public class MockBankApi {
 
-    private  Map<String, Double> accounts = new HashMap<>();
-    private Set<TransferResponseDto> transactions = new HashSet<>();
+    private final Map<String, BigDecimal> accounts = new ConcurrentHashMap<>();
+    private final Set<TransferResponseDto> transactions = new HashSet<>();
 
     @PostConstruct
     private void init(){
-        accounts.put("1234", 100.0);
-        accounts.put("1235", 200.0);
+        accounts.put("1234", BigDecimal.valueOf(100));
+        accounts.put("1235", BigDecimal.valueOf(200));
     }
 
     @PutMapping
@@ -34,11 +41,11 @@ public class MockBankApi {
             return performTransaction(dto);
         }catch (Exception e){
             log.error("Error processing transaction: {}", e.getMessage());
-            return buildResponse(dto.getIdempotencyId(), "FAILED", e.getMessage());
+            return buildResponse(dto.getIdempotencyId(), TransferResponseDto.FAILED, e.getMessage());
         }
     }
 
-    public TransferResponseDto performTransaction(BankTransactionDto dto){
+    public synchronized TransferResponseDto performTransaction(BankTransactionDto dto){
         final Optional<TransferResponseDto> existingTransaction = findTransaction(dto.getIdempotencyId());
 
         if (existingTransaction.isPresent()) {
@@ -48,26 +55,20 @@ public class MockBankApi {
 
         checkIfAccountExists(dto.getIban());
 
-        final Double accountBalance = accounts.get(dto.getIban());
+        final BigDecimal accountBalance = accounts.get(dto.getIban());
+        final BigDecimal newBalance = accountBalance.add(dto.getAmount());
 
-        BigDecimal subtract = subtractAmountFromBalance(accountBalance, dto.getAmount());
+        checkIfHasSufficientBalance(newBalance, dto, accountBalance);
 
-        checkIfHasSufficientBalance(subtract,dto,accountBalance);
-
-        accounts.put(dto.getIban(), subtract.doubleValue());
+        accounts.put(dto.getIban(), newBalance);
 
         log.info("Updated amount for account {}", accounts);
 
-        TransferResponseDto transferResponseDto = buildResponse(dto.getIdempotencyId(), "SUCCESS", "Transaction processed successfully");
+        TransferResponseDto transferResponseDto = buildResponse(dto.getIdempotencyId(), TransferResponseDto.SUCCESS, "Transaction processed successfully");
         transactions.add(transferResponseDto);
         return transferResponseDto;
     }
 
-    private BigDecimal subtractAmountFromBalance(Double balance, Double amount){
-
-                final BigDecimal bigDecimalBalance = BigDecimal.valueOf(balance);
-                return bigDecimalBalance.subtract(BigDecimal.valueOf(amount));
-    }
     private Optional<TransferResponseDto> findTransaction(String idempotencyId){
         return transactions
                 .stream()
@@ -81,8 +82,8 @@ public class MockBankApi {
         }
     }
 
-    private void checkIfHasSufficientBalance (BigDecimal subtract, BankTransactionDto dto, Double accountBalance) {
-        if (subtract.compareTo(BigDecimal.valueOf(0)) < 0) {
+    private void checkIfHasSufficientBalance (BigDecimal newBalance, BankTransactionDto dto, BigDecimal accountBalance) {
+        if (newBalance.signum() < 0) {
             log.info("Insufficient balance for account {}: current balance {}, transaction amount {}", dto.getIban(), accountBalance, dto.getAmount());
             throw new RuntimeException("Insufficient balance");
         }

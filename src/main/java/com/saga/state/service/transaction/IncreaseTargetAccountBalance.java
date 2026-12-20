@@ -1,48 +1,46 @@
 package com.saga.state.service.transaction;
 
-import com.saga.state.rest.dto.TransferResponseDto;
 import com.saga.state.rest.mock.BankTransactionDto;
+import com.saga.state.service.BankOutcome;
 import com.saga.state.service.TransferDto;
 import com.saga.state.service.TransferServiceHttpCall;
 import com.saga.state.service.TransferStatus;
 import com.saga.state.service.Transition;
+import com.saga.state.service.TransitionType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
-import java.net.http.HttpResponse;
-
+/**
+ * Forward step 2: credit the target account.
+ * Accepted → {@code COMPLETED}. Rejected → {@code COMPENSATING} (the source was already debited and
+ * must be refunded).
+ */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class IncreaseTargetAccountBalance implements Transition<TransferDto> {
 
-    private final TransferServiceHttpCall httpCall;
+    private static final TransitionType TYPE = TransitionType.INCREASE_TARGET_BALANCE;
 
-    public static final String NAME = "increase-target-account-balance";
+    private final TransferServiceHttpCall bank;
 
     @Override
-    public String getName() {
-        return NAME;
+    public TransitionType getType() {
+        return TYPE;
     }
 
     @Override
-    public TransferStatus getTargetStatus() {
-        return TransferStatus.TARGET_BALANCE_INCREASED;
-    }
+    public TransferStatus applyProcessing(TransferDto transfer) {
+        log.info("{} transfer={}", TYPE, transfer.getId());
+        BankOutcome outcome = bank.executeHttpCall(BankTransactionDto.of(
+                TYPE.idempotencyId(transfer.getIdempotencyKey()),
+                transfer.getTargetIban(),
+                transfer.getAmount()));
 
-
-    @Override
-    public String applyProcessing(TransferDto transferDto) {
-        log.info("Increase target account balance {} {}",NAME, transferDto.getId());
-        BankTransactionDto increasedTargetBalance = new BankTransactionDto();
-        increasedTargetBalance.setIban(transferDto.getTargetIban());
-        increasedTargetBalance.setAmount(transferDto.getAmount());
-        increasedTargetBalance.setIdempotencyId(transferDto.getIdempotencyKey()+"inc");
-        final HttpResponse<TransferResponseDto> response = httpCall.executeHttpCall(increasedTargetBalance);
-        if (response.statusCode() != 200) {
-            return null;
-        }
-        return "success";
+        return switch (outcome) {
+            case ACCEPTED -> TransferStatus.COMPLETED;
+            case REJECTED -> TransferStatus.COMPENSATING;
+        };
     }
 }

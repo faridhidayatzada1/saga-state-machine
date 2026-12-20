@@ -1,50 +1,45 @@
 package com.saga.state.service.transaction;
 
-import com.saga.state.rest.dto.TransferResponseDto;
 import com.saga.state.rest.mock.BankTransactionDto;
+import com.saga.state.service.BankOutcome;
 import com.saga.state.service.TransferDto;
 import com.saga.state.service.TransferServiceHttpCall;
 import com.saga.state.service.TransferStatus;
 import com.saga.state.service.Transition;
-import io.micrometer.common.util.StringUtils;
+import com.saga.state.service.TransitionType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.stereotype.Component;
 
-import java.net.http.HttpResponse;
-
+/**
+ * Forward step 1: debit the source account.
+ * Accepted → {@code SOURCE_BALANCE_DECREASED}. Rejected → {@code FAILED} (no money moved, nothing to undo).
+ */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class DecreaseAccountSourceBalance implements Transition<TransferDto> {
 
-    private final TransferServiceHttpCall httpCall;
+    private static final TransitionType TYPE = TransitionType.DECREASE_SOURCE_BALANCE;
 
-    public static final String NAME = "decrease-source-balance";
+    private final TransferServiceHttpCall bank;
 
     @Override
-    public String getName() {
-        return NAME;
+    public TransitionType getType() {
+        return TYPE;
     }
 
     @Override
-    public TransferStatus getTargetStatus() {
-        return TransferStatus.SOURCE_BALANCE_DECREASED;
-    }
+    public TransferStatus applyProcessing(TransferDto transfer) {
+        log.info("{} transfer={}", TYPE, transfer.getId());
+        BankOutcome outcome = bank.executeHttpCall(BankTransactionDto.of(
+                TYPE.idempotencyId(transfer.getIdempotencyKey()),
+                transfer.getSourceIban(),
+                transfer.getAmount().negate()));
 
-
-    @Override
-    public String applyProcessing(TransferDto transferDto) {
-        log.info("Decrease source account balance {} {}",NAME, transferDto.getId());
-        BankTransactionDto decreaseBalance = new BankTransactionDto();
-        decreaseBalance.setIban(transferDto.getSourceIban());
-        decreaseBalance.setAmount(transferDto.getAmount());
-        decreaseBalance.setIdempotencyId(transferDto.getIdempotencyKey()+"dec");
-        final HttpResponse<TransferResponseDto> response = httpCall.executeHttpCall(decreaseBalance);
-        if (response.statusCode() == 200) {
-            return IncreaseTargetAccountBalance.NAME;
-        }
-        return IncreaseTargetAccountBalance.NAME;
+        return switch (outcome) {
+            case ACCEPTED -> TransferStatus.SOURCE_BALANCE_DECREASED;
+            case REJECTED -> TransferStatus.FAILED;
+        };
     }
 }
