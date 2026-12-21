@@ -6,6 +6,7 @@ import com.saga.state.errors.ApplicationException;
 import com.saga.state.errors.BankUnavailableException;
 import com.saga.state.errors.Errors;
 import com.saga.state.event.TransactionTransitionEvent;
+import com.saga.state.outbox.OutboxWriter;
 import com.saga.state.repository.TransferRepository;
 import com.saga.state.rest.dto.TransferRequestDto;
 import com.saga.state.rest.mock.BankTransactionDto;
@@ -36,7 +37,10 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -48,6 +52,7 @@ class TransferSagaFlowTest {
     private static final String KEY = "key-1";
 
     private FakeBank bank;
+    private OutboxWriter outbox;
     private Map<Long, Transfer> store;
     private List<TransactionTransitionEvent> events;
     private TransferService transferService;
@@ -55,6 +60,7 @@ class TransferSagaFlowTest {
     @BeforeEach
     void setUp() {
         bank = new FakeBank();
+        outbox = mock(OutboxWriter.class);
         store = new HashMap<>();
         events = new ArrayList<>();
         ModelMapper modelMapper = new ModelMapperConfig().modelMapper();
@@ -67,7 +73,8 @@ class TransferSagaFlowTest {
                 List.of(new DecreaseAccountSourceBalance(bank),
                         new IncreaseTargetAccountBalance(bank),
                         new IncreaseSourceAccountBalance(bank)));
-        transferService = new TransferServiceImpl(repository, new TransferSagaRunner(transitionService), modelMapper);
+        transferService = new TransferServiceImpl(repository, new TransferSagaRunner(transitionService), modelMapper,
+                new TransactionTemplate(mock(PlatformTransactionManager.class)), outbox);
     }
 
     @Test
@@ -119,6 +126,7 @@ class TransferSagaFlowTest {
         assertEquals(TransferStatus.COMPLETED, second.getTransferStatus());
         assertEquals(callsAfterFirst, bank.calls.size());
         assertEquals(1, store.size());
+        verify(outbox, times(1)).append(any(), isNull());
     }
 
     @Test

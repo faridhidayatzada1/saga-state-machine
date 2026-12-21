@@ -71,7 +71,7 @@ class SagaRecoveryShutdownPostgresTest {
                         .run("--spring.datasource.url=" + System.getenv("SAGA_IT_DB_URL"),
                                 "--spring.datasource.username=" + System.getenv("SAGA_IT_DB_USER"),
                                 "--spring.datasource.password=" + System.getenv("SAGA_IT_DB_PASSWORD"),
-                                "--saga.recovery.interval=200ms");
+                                "--saga.recovery.interval=200ms", "--outbox.enabled=false");
         try (context) {
             SagaRecoveryProperties properties = context.getBean(SagaRecoveryProperties.class);
             assertEquals(Duration.ofMinutes(5), properties.lease());

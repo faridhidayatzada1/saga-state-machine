@@ -3,10 +3,21 @@ spring:
     name: saga-state-machine
   task:
     scheduling:
+      pool:
+        size: 2            # saga recovery and outbox publishing must not wait for each other
       shutdown:
         # let a recovery step that is already calling the bank finish and be saved
         await-termination: true
         await-termination-period: 30s
+  kafka:
+    bootstrap-servers: localhost:9092
+    producer:
+      acks: all            # acknowledged = stored by all in-sync replicas
+      properties:
+        enable.idempotence: true     # broker drops duplicates caused by producer retries
+        max.block.ms: 5000           # do not hang for a minute when the broker is down
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 10000   # keep below outbox.send-timeout
   datasource:
     url: jdbc:postgresql://localhost:5455/mydb
     username: myuser
@@ -49,3 +60,18 @@ management:
     web:
       exposure:
         include: health,metrics
+
+# Publishing of the transactional outbox to Kafka.
+outbox:
+  enabled: true
+  interval: 500ms
+  batch-size: 100
+  lease: 1m              # must exceed send-timeout
+  topic: saga.transfer-events
+  send-timeout: 15s
+  initial-backoff: 1s    # per event, doubling each time
+  max-backoff: 1m
+  cleanup:               # published events only; unpublished ones are never deleted
+    retention: 7d
+    interval: 1h
+    batch-size: 1000
