@@ -66,7 +66,7 @@ class TransferSagaFlowTest {
                 List.of(new DecreaseAccountSourceBalance(bank),
                         new IncreaseTargetAccountBalance(bank),
                         new IncreaseSourceAccountBalance(bank)));
-        transferService = new TransferServiceImpl(repository, transitionService, modelMapper);
+        transferService = new TransferServiceImpl(repository, new TransferSagaRunner(transitionService), modelMapper);
     }
 
     @Test

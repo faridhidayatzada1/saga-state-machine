@@ -98,7 +98,7 @@ public class TransitionServiceImpl implements TransitionService {
             throw new ApplicationException(Errors.CONCURRENT_TRANSFER_UPDATE, Map.of("id", before.getId()));
         }
 
-        transfer.setTransferStatus(target);
+        transfer.advanceTo(target);
         TransferDto after = toDto(transferRepository.save(transfer));
         log.info("Transfer {} {} --{}--> {}", after.getId(), from, type, target);
         eventPublisher.publishEvent(new TransactionTransitionEvent(this, after, from, type));
