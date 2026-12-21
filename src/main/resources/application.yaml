@@ -1,6 +1,12 @@
 spring:
   application:
     name: saga-state-machine
+  task:
+    scheduling:
+      shutdown:
+        # let a recovery step that is already calling the bank finish and be saved
+        await-termination: true
+        await-termination-period: 30s
   datasource:
     url: jdbc:postgresql://localhost:5455/mydb
     username: myuser
@@ -13,3 +19,27 @@ spring:
 
 server:
   port: 8080
+
+bank:
+  api:
+    url: http://localhost:${server.port}/v1/mock/bank
+
+# Resuming sagas that stopped half way. Every value can be overridden by environment variable,
+# e.g. SAGA_RECOVERY_ENABLED=false.
+saga:
+  recovery:
+    enabled: true
+    interval: 10s            # pause between two rounds
+    stale-after: 60s         # no progress for this long = stuck; keep above the longest live request
+    lease: 5m                # how long a claimed transfer is hidden from other instances
+    batch-size: 10           # keep lease above batch-size x ~21s
+    initial-backoff: 30s     # after the first failed attempt, doubling each time
+    max-backoff: 15m
+    alert-after-attempts: 5  # flags attention_required; retries go on
+
+# Only health and metrics are exposed. The application has no authentication: keep these off the public network.
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics

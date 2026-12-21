@@ -1,5 +1,6 @@
 package com.saga.state.service.transaction;
 
+import com.saga.state.errors.RefundRejectedException;
 import com.saga.state.rest.mock.BankTransactionDto;
 import com.saga.state.service.BankOutcome;
 import com.saga.state.service.TransferDto;
@@ -42,8 +43,7 @@ public class IncreaseSourceAccountBalance implements Transition<TransferDto> {
                 transfer.getAmount()));
 
         if (outcome == BankOutcome.REJECTED) {
-            throw new IllegalStateException("Bank rejected the refund of transfer " + transfer.getId()
-                    + "; manual intervention required");
+            throw new RefundRejectedException(transfer.getId());
         }
         return TransferStatus.COMPENSATED;
     }

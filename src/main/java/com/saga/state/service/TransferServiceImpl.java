@@ -14,12 +14,11 @@ import org.springframework.stereotype.Service;
 import java.util.Map;
 
 /**
- * The saga orchestrator.
+ * Entry point of the transfer saga: validates the request, creates the transfer (or finds the existing
+ * one for the same idempotency key) and hands it to {@link TransferSagaRunner}.
  * <p>
- * It owns <i>which</i> step runs next (taken from {@link TransferStatus}); {@link TransitionService}
- * owns <i>how</i> a step runs and is persisted. It is deliberately not transactional: every step
- * commits on its own, so a crash between steps leaves a durable, resumable state and a retry with the
- * same idempotency key simply continues from there.
+ * Deliberately not transactional: a retry with the same idempotency key simply resumes the saga from
+ * its persisted status.
  */
 @Slf4j
 @Service
@@ -29,7 +28,7 @@ public class TransferServiceImpl implements TransferService {
     private static final int MAX_KEY_LENGTH = 128;
 
     private final TransferRepository transferRepository;
-    private final TransitionService transitionService;
+    private final TransferSagaRunner sagaRunner;
     private final ModelMapper modelMapper;
 
     @Override
@@ -37,14 +36,8 @@ public class TransferServiceImpl implements TransferService {
         validate(idempotencyKey, request);
         log.info("Transfer requested: key={} {}", idempotencyKey, request);
 
-        TransferDto current = modelMapper.map(findOrCreate(idempotencyKey, request), TransferDto.class);
-        while (!current.getTransferStatus().isTerminal()) {
-            TransitionType next = current.getTransferStatus().getNextTransition().orElseThrow();
-            current = transitionService.apply(current.getId(), next);
-        }
-
-        log.info("Transfer {} finished with status {}", current.getId(), current.getTransferStatus());
-        return current;
+        TransferDto transfer = modelMapper.map(findOrCreate(idempotencyKey, request), TransferDto.class);
+        return sagaRunner.run(transfer);
     }
 
     private Transfer findOrCreate(String key, TransferRequestDto request) {

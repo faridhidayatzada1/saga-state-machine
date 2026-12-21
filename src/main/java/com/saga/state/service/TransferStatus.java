@@ -44,6 +44,18 @@ public enum TransferStatus {
         this.nextTransition = nextTransition;
     }
 
+    /** The states a saga still has work to do in, i.e. the ones that can get stuck. */
+    public static Set<TransferStatus> nonTerminal() {
+        Set<TransferStatus> result = EnumSet.allOf(TransferStatus.class);
+        result.removeIf(TransferStatus::isTerminal);
+        return result;
+    }
+
+    /** The source has been debited and the money has neither arrived nor been returned yet. */
+    public boolean hasMoneyInFlight() {
+        return this == SOURCE_BALANCE_DECREASED || this == COMPENSATING;
+    }
+
     public boolean isTerminal() {
         return nextTransition == null;
     }
