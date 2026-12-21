@@ -24,5 +24,12 @@ services:
     ports:
       - "5058:80"      # PGAdmin brauzer portu
 
+  kafka:
+    image: apache/kafka:3.8.0
+    container_name: saga-state-machine_kafka
+    restart: always
+    ports:
+      - "9092:9092"    # the image advertises localhost:9092 by default
+
 volumes:
   postgres_data:

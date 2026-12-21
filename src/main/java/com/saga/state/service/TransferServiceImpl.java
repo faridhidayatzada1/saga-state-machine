@@ -3,6 +3,7 @@ package com.saga.state.service;
 import com.saga.state.domain.Transfer;
 import com.saga.state.errors.ApplicationException;
 import com.saga.state.errors.Errors;
+import com.saga.state.outbox.OutboxWriter;
 import com.saga.state.repository.TransferRepository;
 import com.saga.state.rest.dto.TransferRequestDto;
 import lombok.RequiredArgsConstructor;
@@ -10,8 +11,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -31,6 +34,8 @@ public class TransferServiceImpl implements TransferService {
     private final TransferRepository transferRepository;
     private final TransferSagaRunner sagaRunner;
     private final ModelMapper modelMapper;
+    private final TransactionTemplate transactionTemplate;
+    private final OutboxWriter outboxWriter;
 
     @Override
     public TransferDto transfer(String idempotencyKey, TransferRequestDto request) {
@@ -53,10 +58,15 @@ public class TransferServiceImpl implements TransferService {
                 .orElseGet(() -> create(key, request));
     }
 
+    /** The transfer and its "created" event are stored together. */
     private Transfer create(String key, TransferRequestDto request) {
         try {
-            return transferRepository.saveAndFlush(Transfer.create(
-                    key, request.getSourceIban(), request.getDestinationIban(), request.getAmount()));
+            return Objects.requireNonNull(transactionTemplate.execute(tx -> {
+                Transfer saved = transferRepository.saveAndFlush(Transfer.create(
+                        key, request.getSourceIban(), request.getDestinationIban(), request.getAmount()));
+                outboxWriter.append(modelMapper.map(saved, TransferDto.class), null);
+                return saved;
+            }));
         } catch (DataIntegrityViolationException e) {
             // Lost a race with a concurrent request carrying the same key: the winner's row is the truth.
             return transferRepository.findByIdempotencyKey(key)

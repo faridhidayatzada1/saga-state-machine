@@ -54,6 +54,7 @@ class TransferRepositoryPostgresTest {
         registry.add("spring.datasource.username", () -> System.getenv("SAGA_IT_DB_USER"));
         registry.add("spring.datasource.password", () -> System.getenv("SAGA_IT_DB_PASSWORD"));
         registry.add("saga.recovery.enabled", () -> "false");
+        registry.add("outbox.enabled", () -> "false");
     }
 
     @Autowired
