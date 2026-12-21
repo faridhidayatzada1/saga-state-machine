@@ -23,6 +23,12 @@ server:
 bank:
   api:
     url: http://localhost:${server.port}/v1/mock/bank
+    retry:                   # immediate retries of passing failures; longer outages are handled by recovery
+      max-attempts: 3        # calls in total; 1 switches retrying off
+      initial-delay: 200ms
+      multiplier: 2
+      max-delay: 2s
+      jitter: 100ms
 
 # Resuming sagas that stopped half way. Every value can be overridden by environment variable,
 # e.g. SAGA_RECOVERY_ENABLED=false.
@@ -30,9 +36,9 @@ saga:
   recovery:
     enabled: true
     interval: 10s            # pause between two rounds
-    stale-after: 60s         # no progress for this long = stuck; keep above the longest live request
+    stale-after: 60s         # no progress for this long = stuck; keep above the longest live request (~30s)
     lease: 5m                # how long a claimed transfer is hidden from other instances
-    batch-size: 10           # keep lease above batch-size x ~21s
+    batch-size: 10           # keep lease above batch-size x ~30s
     initial-backoff: 30s     # after the first failed attempt, doubling each time
     max-backoff: 15m
     alert-after-attempts: 5  # flags attention_required; retries go on

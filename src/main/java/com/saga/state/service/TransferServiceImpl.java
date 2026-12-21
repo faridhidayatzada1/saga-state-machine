@@ -12,6 +12,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Entry point of the transfer saga: validates the request, creates the transfer (or finds the existing
@@ -38,6 +39,12 @@ public class TransferServiceImpl implements TransferService {
 
         TransferDto transfer = modelMapper.map(findOrCreate(idempotencyKey, request), TransferDto.class);
         return sagaRunner.run(transfer);
+    }
+
+    @Override
+    public Optional<TransferDto> find(String idempotencyKey) {
+        return transferRepository.findByIdempotencyKey(idempotencyKey)
+                .map(transfer -> modelMapper.map(transfer, TransferDto.class));
     }
 
     private Transfer findOrCreate(String key, TransferRequestDto request) {

@@ -12,6 +12,7 @@ import com.saga.state.rest.mock.BankTransactionDto;
 import com.saga.state.service.transaction.DecreaseAccountSourceBalance;
 import com.saga.state.service.transaction.IncreaseSourceAccountBalance;
 import com.saga.state.service.transaction.IncreaseTargetAccountBalance;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.modelmapper.ModelMapper;
@@ -250,7 +251,7 @@ class TransferSagaFlowTest {
         private final Set<TransitionType> unavailable = EnumSet.noneOf(TransitionType.class);
 
         FakeBank() {
-            super(URI.create("http://unused.invalid"));
+            super(URI.create("http://unused.invalid"), BankRetryProperties.disabled(), new SimpleMeterRegistry());
         }
 
         void reject(TransitionType type) {
