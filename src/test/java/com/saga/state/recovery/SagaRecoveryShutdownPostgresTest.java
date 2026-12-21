@@ -3,7 +3,9 @@ package com.saga.state.recovery;
 import com.saga.state.SagaStateMachineApplication;
 import com.saga.state.rest.mock.BankTransactionDto;
 import com.saga.state.service.BankOutcome;
+import com.saga.state.service.BankRetryProperties;
 import com.saga.state.service.TransferServiceHttpCall;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.boot.WebApplicationType;
@@ -46,7 +48,7 @@ class SagaRecoveryShutdownPostgresTest {
         @Bean
         @Primary
         TransferServiceHttpCall slowBank() {
-            return new TransferServiceHttpCall(URI.create("http://unused.invalid")) {
+            return new TransferServiceHttpCall(URI.create("http://unused.invalid"), BankRetryProperties.disabled(), new SimpleMeterRegistry()) {
                 @Override
                 public BankOutcome executeHttpCall(BankTransactionDto dto) {
                     BANK_CALLED.countDown();

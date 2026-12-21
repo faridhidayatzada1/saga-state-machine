@@ -2,6 +2,7 @@ package com.saga.state.recovery;
 
 import com.saga.state.domain.Transfer;
 import com.saga.state.errors.ApplicationException;
+import com.saga.state.errors.BankUnavailableException;
 import com.saga.state.errors.Errors;
 import com.saga.state.errors.RefundRejectedException;
 import com.saga.state.repository.TransferRepository;
@@ -76,7 +77,7 @@ public class SagaRecoveryProcessor {
 
             int attempts = transfer.getAttempts() + 1;
             boolean attention = transfer.isAttentionRequired()
-                    || failure instanceof RefundRejectedException
+                    || needsHumanNow(failure)
                     || retryPolicy.needsAttention(attempts);
             Duration delay = retryPolicy.backoff(attempts);
 
@@ -97,6 +98,12 @@ public class SagaRecoveryProcessor {
             }
             return RecoveryOutcome.FAILED;
         });
+    }
+
+    /** Failures that will not go away by waiting: no point in counting attempts before raising the flag. */
+    private static boolean needsHumanNow(RuntimeException failure) {
+        return failure instanceof RefundRejectedException
+                || failure instanceof BankUnavailableException bank && !bank.isRetryable();
     }
 
     private static String describe(RuntimeException failure) {

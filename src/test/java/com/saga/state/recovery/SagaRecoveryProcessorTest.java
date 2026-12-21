@@ -123,6 +123,15 @@ class SagaRecoveryProcessorTest {
         verify(runner, never()).run(any());
     }
 
+    @Test
+    void aNonRetryableBankAnswerRaisesAttentionAtOnce() {
+        when(runner.run(any())).thenThrow(BankUnavailableException.notRetryable("HTTP 401"));
+
+        processor.recover(1L);
+
+        verify(repository).recordFailure(eq(1L), any(), eq(1), any(), anyString(), eq(true));
+    }
+
     private void verifyNothingRecorded() {
         verify(repository, never()).recordFailure(anyLong(), any(), anyInt(), any(), anyString(), anyBoolean());
     }

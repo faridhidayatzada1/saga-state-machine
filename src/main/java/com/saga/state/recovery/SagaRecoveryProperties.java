@@ -14,7 +14,7 @@ import java.time.Duration;
  *                           exceed the longest a live request can take
  * @param lease              how long a claimed transfer is hidden from other workers; should cover
  *                           processing a whole batch ({@code batchSize} x worst case of one transfer,
- *                           about 21s), and is also the longest recovery is delayed if the claiming
+ *                           about 30s), and is also the longest recovery is delayed if the claiming
  *                           instance dies
  * @param batchSize          maximum number of transfers claimed at once
  * @param initialBackoff     delay after the first failed recovery attempt; doubles with every further one

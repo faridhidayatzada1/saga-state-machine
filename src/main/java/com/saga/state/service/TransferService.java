@@ -2,6 +2,8 @@ package com.saga.state.service;
 
 import com.saga.state.rest.dto.TransferRequestDto;
 
+import java.util.Optional;
+
 public interface TransferService {
 
     /**
@@ -12,4 +14,7 @@ public interface TransferService {
      * different request is rejected.
      */
     TransferDto transfer(String idempotencyKey, TransferRequestDto request);
+
+    /** The persisted state of a transfer, without advancing it. */
+    Optional<TransferDto> find(String idempotencyKey);
 }
